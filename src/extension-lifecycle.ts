@@ -1,13 +1,12 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 /**
- * Register a session_shutdown handler that runs cleanup only when the
- * session is shutting down for a reload. Centralizes the reload-detection
- * check shared by extension registration modules.
+ * Pi 1.7 also replaces extension instances on session switches and forks.
+ * Older Pi versions keep the same instance on those transitions.
  */
 export function onReloadShutdown(pi: ExtensionAPI, cleanup: () => void): void {
-  pi.on("session_shutdown", async (event: { reason?: string }) => {
-    if (event?.reason === "reload") {
+  pi.on("session_shutdown", (event) => {
+    if (typeof pi.registerToolRenderer === "function" || event?.reason === "reload") {
       cleanup();
     }
   });

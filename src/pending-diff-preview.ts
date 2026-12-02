@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 export interface PendingDiffPreviewData {
   filePath: string;
@@ -51,7 +51,7 @@ function trimPath(value: unknown): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
-function resolvePreviewPath(cwd: string, rawPath: string): string {
+export function resolvePreviewPath(cwd: string, rawPath: string): string {
   const trimmed = rawPath.trim();
   if (!trimmed) {
     return cwd;
@@ -68,7 +68,7 @@ function resolvePreviewPath(cwd: string, rawPath: string): string {
 
 function isWithinWorkspace(workspacePath: string, targetPath: string): boolean {
   const relativePath = relative(workspacePath, targetPath);
-  return relativePath === "" || (!relativePath.startsWith("..") && !isAbsolute(relativePath));
+  return relativePath === "" || (!(relativePath === ".." || relativePath.startsWith(`..${sep}`)) && !isAbsolute(relativePath));
 }
 
 function safeRealpath(path: string): string {
@@ -83,7 +83,7 @@ function resolveWorkspaceReadPath(cwd: string, rawPath: string): { resolvedPath:
   const workspacePath = safeRealpath(cwd);
   const resolvedPath = resolvePreviewPath(cwd, rawPath);
 
-  if (!isWithinWorkspace(workspacePath, resolvedPath)) {
+  if (!isWithinWorkspace(resolve(cwd), resolvedPath) && !isWithinWorkspace(workspacePath, resolvedPath)) {
     return {
       resolvedPath,
       error: "Preview unavailable because the target path is outside the current workspace.",

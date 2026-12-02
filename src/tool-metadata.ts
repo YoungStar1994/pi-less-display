@@ -101,6 +101,11 @@ export function isMcpToolCandidate(tool: unknown): boolean {
 
 	const record = tool as Record<string, unknown>;
 	const name = typeof record.name === "string" ? record.name : "";
+	// Pi's orchestration tools mention MCP in their descriptions.
+	if (name === "codemode" || name === "tool_search") {
+		return false;
+	}
+
 	const description = typeof record.description === "string" ? record.description : "";
 	const label = typeof record.label === "string" ? record.label : "";
 

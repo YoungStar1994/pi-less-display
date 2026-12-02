@@ -8,7 +8,7 @@ import {
   type WriteExecutionMeta,
 } from "../src/tool-overrides.ts";
 
-test("write execution metadata moves pending entries into render state", () => {
+test("write execution metadata survives a transcript row rebuild", () => {
   const pending = new Map<string, WriteExecutionMeta>();
   const meta: WriteExecutionMeta = {
     fileExistedBeforeWrite: true,
@@ -22,11 +22,11 @@ test("write execution metadata moves pending entries into render state", () => {
     { toolCallId: "write-1", state },
     pending,
   );
-  const second = getWriteExecutionMeta({ state }, pending);
+  const rebuilt = getWriteExecutionMeta({ toolCallId: "write-1", state: {} }, pending);
 
   assert.deepEqual(first, meta);
-  assert.equal(pending.size, 0);
-  assert.deepEqual(second, meta);
+  assert.deepEqual(rebuilt, meta);
+  assert.deepEqual(getWriteExecutionMeta({ state }, pending), meta);
 });
 
 test("write execution metadata keeps stale pending entries bounded", () => {

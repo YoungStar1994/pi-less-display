@@ -1,4 +1,5 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { AssistantMessageComponent, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { registerCleanup } from "./disposable.js";
 import { isRecord } from "./tool-metadata.js";
 import { onReloadShutdown } from "./extension-lifecycle.js";
 
@@ -319,7 +320,56 @@ function handleThinkingContextEvent(event: unknown, ctx: ExtensionContext | unde
   }
 }
 
+interface ThinkingDisplay {
+  hiddenThinkingLabel: string;
+  isStreaming: boolean;
+  updateContent: AssistantMessageComponent["updateContent"];
+}
+
+function registerLiveThinkingPlaceholder(pi: ExtensionAPI): void {
+  const prototype = AssistantMessageComponent.prototype as unknown as ThinkingDisplay;
+  const original = prototype.updateContent;
+  const finishedThinking = new WeakSet<object>();
+  pi.on("message_update", (event) => {
+    if (event.assistantMessageEvent.type === "thinking_end") {
+      finishedThinking.add(event.message);
+    }
+  });
+
+  const updateContent: ThinkingDisplay["updateContent"] = function (this: ThinkingDisplay, message, isStreaming) {
+    const thinking = (isStreaming ?? this.isStreaming)
+      && message.content.at(-1)?.type === "thinking"
+      && !finishedThinking.has(message);
+    const label = this.hiddenThinkingLabel;
+    if (thinking || !label) {
+      original.call(this, message, isStreaming);
+      return;
+    }
+
+    // Pi skips hidden thinking with an empty label, including its spacer.
+    this.hiddenThinkingLabel = "";
+    try {
+      original.call(this, message, isStreaming);
+    } finally {
+      this.hiddenThinkingLabel = label;
+    }
+  };
+  prototype.updateContent = updateContent;
+  registerCleanup(() => {
+    if (prototype.updateContent === updateContent) prototype.updateContent = original;
+  });
+}
+
 export function registerThinkingLabeling(pi: ExtensionAPI): void {
+  if (typeof pi.registerMarkdownTransformer === "function") {
+    registerLiveThinkingPlaceholder(pi);
+    pi.registerMarkdownTransformer((markdown) => {
+      const thinking = stripThinkingPresentationArtifacts(markdown);
+      return thinking.trim() ? `**Thinking:**\n\n${thinking}` : markdown;
+    }, { messageTypes: ["assistant-thinking"] });
+    return;
+  }
+
   if (registeredThinkingApis.has(pi)) {
     return;
   }

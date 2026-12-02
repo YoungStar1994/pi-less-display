@@ -1,28 +1,15 @@
-<div align="center">
+# pi-less-display
 
-# pi-tool-display
+[![npm version](https://img.shields.io/npm/v/pi-less-display)](https://www.npmjs.com/package/pi-less-display)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[![npm version](https://img.shields.io/npm/v/pi-tool-display?style=for-the-badge)](https://www.npmjs.com/package/pi-tool-display)
-[![License](https://img.shields.io/github/license/MasuRii/pi-tool-display?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-blue?style=for-the-badge)]()
+A compact terminal transcript for the [Pi coding agent](https://pi.dev), derived from [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display).
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y8Y01PSSVR)
-
-OpenCode-style tool rendering for the [Pi coding agent](https://github.com/mariozechner/pi).
-
-`pi-tool-display` keeps tool calls compact by default, adds richer diff rendering for file edits, and improves a few core chat UI details such as thinking labels and the native user prompt box.
-
-<img width="1360" height="752" alt="image" src="https://github.com/user-attachments/assets/777944a2-18b2-4642-b035-2c703a5abb1b" />
-
-<img width="978" height="670" alt="image" src="https://github.com/user-attachments/assets/122b69ce-6c99-4aaa-ba93-236f97a1d8b4" />
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/7d5e36d3-cbe1-4d54-8bed-ae3dbdef870c" />
-<img width="1919" height="566" alt="image" src="https://github.com/user-attachments/assets/68a1619b-62da-480f-8de3-2af441ccf6ff" />
-<img width="1919" height="550" alt="image" src="https://github.com/user-attachments/assets/1d3f0b38-a5b5-47fc-b54b-8b55cc2bfaf1" />
-
-</div>
+Pi 1.7 groups tool activity into foldable turns and batches. During a turn, the current batch stays visible and completed batches collapse when the next progress update appears. Expand a tool to inspect its output or diff. When the turn finishes, its activity collapses underneath a summary and the final reply stays visible.
 
 ## Features
 
+- **Foldable transcript activity** with turn summaries, tool batches, one-line command previews, and status colors
 - **Compact built-in tool rendering** for `read`, `grep`, `find`, `ls`, `bash`, `edit`, and `write`
 - **MCP-aware rendering** with hidden, summary, and preview modes
 - **Opt-in custom tool overrides** for noisy extension tools, defaulting to generic rendering unless `kind: "mcp"` is selected
@@ -31,37 +18,39 @@ OpenCode-style tool rendering for the [Pi coding agent](https://github.com/mario
 - **Progressive collapsed diff hints** that shorten automatically on small terminal widths instead of overflowing
 - **Hashline-anchor diff gutters** that preserve `LINE#HASH` labels from anchored read/edit output when those lines are rendered in diffs
 - **Three presets**: `opencode`, `balanced`, and `verbose`
-- **Thinking labels** during streaming and final message rendering, with context sanitization to avoid leaking presentation labels back into future model turns
+- **Thinking labels** during streaming and final message rendering
 - **Optional native user message box** with markdown-aware rendering and safer ANSI/background handling
 - **Per-tool ownership toggles** so this extension can coexist with other renderer extensions
 - **Capability-aware settings** that keep MCP and RTK-specific controls aligned with the current environment
-- **Adapter API for renderer consumers** through the `pi-tool-display/tool-display-api-consumer` subpath export
+- **Adapter API for renderer consumers** through the `pi-less-display/tool-display-api-consumer` subpath export
 
 ## Installation
 
-### Local extension folder
-
-Place this folder in one of Pi's auto-discovery locations:
-
-```text
-# Global default (when PI_CODING_AGENT_DIR is unset)
-~/.pi/agent/extensions/pi-tool-display
-
-# Project-specific
-.pi/extensions/pi-tool-display
-```
-
-### npm package
+### npm
 
 ```bash
-pi install npm:pi-tool-display
+pi install npm:pi-less-display
 ```
 
-### Git repository
+Tested with Pi 1.7.0 and Node.js 22.19.0 or newer. Open `/tool-display` to configure the extension. If upgrading from `pi-tool-display`, disable the original extension in Pi's extension list to avoid duplicate renderers.
+
+### Local development
+
+Run from this repository:
 
 ```bash
-pi install git:github.com/MasuRii/pi-tool-display
+npm ci
+npm run check
+pi -e ./index.ts
 ```
+
+To load the local checkout in future sessions, run `pi install "$PWD"` from the repository root.
+
+### 会话活动折叠
+
+运行时默认展开 `Turn` 和当前工具批次。新进度说明出现后，已经结束的批次默认收起。
+点击单条命令可查看脚本和输出。整轮结束后自动收起过程，保留最终回复。
+如需逐条显示，在 `/tool-display` 中关闭 `Group transcript activity`。
 
 ## Usage
 
@@ -76,6 +65,7 @@ Open the settings modal:
 The modal exposes the day-to-day controls most people change regularly:
 
 - preset profile
+- transcript activity grouping
 - read output mode
 - grep/find/ls output mode
 - MCP output mode (when MCP is available)
@@ -98,13 +88,13 @@ Advanced options remain in `config.json`.
 
 ### Tool display adapter API
 
-Other extensions can opt into `pi-tool-display` rendering without directly depending on its load order by importing the consumer helper:
+Other extensions can opt into `pi-less-display` rendering without directly depending on its load order by importing the consumer helper:
 
 ```ts
-import { decorateToolForDisplay, decorateMcpToolForDisplay } from "pi-tool-display/tool-display-api-consumer";
+import { decorateToolForDisplay, decorateMcpToolForDisplay } from "pi-less-display/tool-display-api-consumer";
 ```
 
-`decorateToolForDisplay(tool, adapter)` applies the runtime decoration immediately when `pi-tool-display` is loaded, or queues the decoration until the API becomes available. Use adapter options such as `kind: "read" | "edit" | "mcp" | "generic"` to select the renderer family; `decorateMcpToolForDisplay(tool)` is the shortcut for MCP-style tools.
+`decorateToolForDisplay(tool, adapter)` applies the runtime decoration immediately when `pi-less-display` is loaded, or queues the decoration until the API becomes available. Use adapter options such as `kind: "read" | "edit" | "mcp" | "generic"` to select the renderer family; `decorateMcpToolForDisplay(tool)` is the shortcut for MCP-style tools.
 
 ## Presets
 
@@ -131,9 +121,11 @@ import { decorateToolForDisplay, decorateMcpToolForDisplay } from "pi-tool-displ
 Runtime configuration is stored at:
 
 ```text
-Default global path: ~/.pi/agent/extensions/pi-tool-display/config.json
-Actual global path: $PI_CODING_AGENT_DIR/extensions/pi-tool-display/config.json when PI_CODING_AGENT_DIR is set
+Default global path: ~/.pi/agent/extensions/pi-less-display/config.json
+Actual global path: $PI_CODING_AGENT_DIR/extensions/pi-less-display/config.json when PI_CODING_AGENT_DIR is set
 ```
+
+Until a new configuration is saved, pi-less-display reads an existing `extensions/pi-tool-display/config.json` from the same Pi agent directory. Saving settings writes the new path.
 
 A starter template is included at `config/config.example.json`.
 
@@ -145,6 +137,7 @@ A starter template is included at `config/config.example.json`.
 | `registerToolOverrides` | object | all `true` | Built-in tool ownership flags |
 | `customToolOverrides` | object | `{}` | Explicit opt-in rendering rules for non-built-in extension tools |
 | `enableNativeUserMessageBox` | boolean | `true` | Enable bordered user prompt rendering |
+| `groupTranscriptActivity` | boolean | `true` | Group transcript activity and collapse completed turns in the Pi 1.7 TUI |
 | `readOutputMode` | string | `"hidden"` | `hidden`, `summary`, or `preview` |
 | `searchOutputMode` | string | `"hidden"` | `hidden`, `count`, or `preview` |
 | `mcpOutputMode` | string | `"hidden"` | `hidden`, `summary`, or `preview` |
@@ -184,7 +177,7 @@ Set any entry to `false` if another extension should handle that tool instead.
 
 ### Custom tool overrides
 
-Use `customToolOverrides` when another extension registers a noisy top-level tool and you want `pi-tool-display` to render that tool's call/result output. Custom overrides are explicit opt-in only: unlisted or disabled tools keep their original renderers.
+Use `customToolOverrides` when another extension registers a noisy top-level tool and you want `pi-less-display` to render that tool's call/result output. Custom overrides are explicit opt-in only: unlisted or disabled tools keep their original renderers.
 
 ```json
 {
@@ -207,7 +200,7 @@ Each entry supports:
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `enabled` | boolean | `true` | Whether `pi-tool-display` should decorate this custom tool |
+| `enabled` | boolean | `true` | Whether `pi-less-display` should decorate this custom tool |
 | `kind` | string | `"generic"` | `generic` for plain compact output, or `mcp` for MCP-style call labels and result handling |
 | `outputMode` | string | `"summary"` | `hidden`, `summary`, or `preview` for this custom tool's result output |
 
@@ -227,7 +220,7 @@ Notes:
 - Built-in tool names (`read`, `grep`, `find`, `ls`, `bash`, `edit`, `write`) are ignored here; use `registerToolOverrides` for those.
 - `generic` call rendering shows the tool name and argument count, then compacts the result according to `outputMode`.
 - `mcp` call rendering understands MCP proxy-style arguments such as `tool`, `server`, `search`, `describe`, and `connect`.
-- Changes for already-registered tools take effect after `/reload`; tools registered later can be decorated as they register.
+- Run `/reload` after editing the overrides in `config.json`. Pi 1.7 resolves the renderer when it builds each tool row, including rows restored from a session.
 
 ### Example config
 
@@ -293,7 +286,7 @@ When content is available, `write` call summaries include line count and byte si
 
 ### Thinking labels
 
-Thinking blocks are labeled during streaming and on final messages. Before the next model turn, the extension sanitizes those presentation labels out of the stored assistant context so they do not accumulate or pollute future prompts.
+On Pi 1.7, the thinking label is added by a Markdown transformer when the transcript is displayed. The stored assistant message retains the provider's original thinking text. The compatibility path for older Pi versions uses message events and context sanitization.
 
 ### Native user message box
 
@@ -322,19 +315,19 @@ If another extension is already rendering one of the built-in tools:
 2. Run `/reload`
 3. Use `/tool-display show` to confirm the effective ownership state
 
-Built-in tool overrides (including `bash`) are registered with deferred ownership discovery — the extension discovers which tools it owns via `pi.getAllTools()` during `before_agent_start` before overriding, preventing conflicts with other extensions that also register overrides.
+On Pi 1.7, tool display resolves renderers by name. It delegates to Pi when a built-in tool is disabled in `registerToolOverrides` or another extension owns the tool definition. Pi continues to execute the original tool definitions and apply the active settings and tool list.
 
 ### Config not loading
 
 If your settings are not being applied:
 
-1. Check that the global Pi tool-display config exists (default: `~/.pi/agent/extensions/pi-tool-display/config.json`, respects `PI_CODING_AGENT_DIR`)
+1. Check the pi-less-display configuration path (`~/.pi/agent/extensions/pi-less-display/config.json` by default, respecting `PI_CODING_AGENT_DIR`).
 2. Make sure the JSON is valid
 3. Run `/tool-display show` to inspect the effective config summary
 
 ### MCP or custom tool rendering not appearing
 
-MCP tools are decorated via `pi.registerTool` interception, so they are captured as soon as they register regardless of lifecycle event ordering. If MCP tools still appear unstyled, check that the tool's name or parameter schema matches one of the supported MCP detection heuristics (names containing `mcp`, `server:`, `ctx_`, or parameter schemas with `mcpServer`/`serverUrl`/`server_name`).
+Pi 1.7 resolves native `mcp__server__tool` rows by name, including history loaded before a server connects. For other MCP tools, it also checks tool metadata and the supported names and parameter schemas. Older Pi versions use registration interception and discovery.
 
 For non-MCP extension tools, or MCP-like tools that do not match the heuristics, add the exact tool name under `customToolOverrides` and run `/reload`. Use `kind: "generic"` for ordinary tools and `kind: "mcp"` for MCP proxy-style arguments.
 
@@ -345,7 +338,7 @@ Those controls only appear when the corresponding capability is available in the
 ## Project structure
 
 ```text
-pi-tool-display/
+pi-less-display/
 ├── index.ts                         # Extension entrypoint for Pi auto-discovery
 ├── src/
 │   ├── index.ts                     # Bootstrap and extension registration
@@ -359,6 +352,7 @@ pi-tool-display/
 │   ├── presets.ts                   # Preset definitions and matching
 │   ├── render-utils.ts              # Shared rendering helpers
 │   ├── thinking-label.ts            # Thinking label formatting and context sanitization
+│   ├── transcript-activity.ts      # Collapsible transcript turns and tool batches
 │   ├── tool-overrides.ts            # Built-in, MCP, and opt-in custom renderer overrides
 │   ├── types.ts                     # Shared config and type definitions
 │   ├── user-message-box-markdown.ts # Markdown extraction for user message rendering
@@ -408,6 +402,6 @@ npm run check
 - [pi-startup-redraw-fix](https://github.com/MasuRii/pi-startup-redraw-fix) — Fix terminal redraw glitches on startup
 - [pi-permission-system](https://github.com/MasuRii/pi-permission-system) — Permission enforcement for tool and command access
 
-## License
+## License and attribution
 
-[MIT](LICENSE)
+[MIT](LICENSE). Based on [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display) at [commit 91cef75](https://github.com/MasuRii/pi-tool-display/commit/91cef75). The original copyright and MIT permission notice are included in this repository and the npm package.

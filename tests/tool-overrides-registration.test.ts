@@ -117,15 +117,9 @@ test("registerToolDisplayOverrides copies built-in prompt metadata onto overridd
 		const builtInMetadata = builtInTool as unknown as RegisteredToolLike;
 		assert.ok(registeredTool, `expected '${name}' to be registered`);
 		assert.equal(registeredTool.promptSnippet, builtInMetadata.promptSnippet);
+		assert.deepEqual(registeredTool.promptGuidelines, builtInMetadata.promptGuidelines);
 	}
 
-	assert.deepEqual(byName.get("read")?.promptGuidelines, (builtInTools.read as unknown as RegisteredToolLike).promptGuidelines);
-	assert.deepEqual(byName.get("edit")?.promptGuidelines, (builtInTools.edit as unknown as RegisteredToolLike).promptGuidelines);
-	assert.deepEqual(byName.get("write")?.promptGuidelines, (builtInTools.write as unknown as RegisteredToolLike).promptGuidelines);
-	assert.equal(byName.get("grep")?.promptGuidelines, undefined);
-	assert.equal(byName.get("find")?.promptGuidelines, undefined);
-	assert.equal(byName.get("ls")?.promptGuidelines, undefined);
-	assert.equal(byName.get("bash")?.promptGuidelines, undefined);
 });
 
 test("registerToolDisplayOverrides registers built-in display renderers during extension load for pre-bind history rendering", () => {

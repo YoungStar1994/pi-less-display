@@ -44,6 +44,7 @@ function summarizeConfig(config: ToolDisplayConfig, capabilities: ToolDisplayCap
 		`preset=${preset}`,
 		`owners={${toolOwnershipSummary(config)}}`,
 		`userBox=${toOnOff(config.enableNativeUserMessageBox)}`,
+		`activity=${toOnOff(config.groupTranscriptActivity)}`,
 		`read=${config.readOutputMode}`,
 		`search=${config.searchOutputMode}`,
 		`preview=${config.previewLines}`,
@@ -116,6 +117,19 @@ function buildInspectorSettings(
 			]),
 			inspectorPath: configPath,
 			searchTerms: ["verbosity", "profile", "layout", "custom", ...TOOL_DISPLAY_PRESETS],
+		},
+		{
+			id: "groupTranscriptActivity",
+			label: "Group transcript activity",
+			currentValue: toOnOff(config.groupTranscriptActivity),
+			values: ["on", "off"],
+			inspectorTitle: "Group Transcript Activity",
+			inspectorSummary: [
+				"Group consecutive tools and fold completed turns in Pi 1.7.",
+				"Click a summary to open it, then click a tool to inspect its details.",
+			],
+			inspectorPath: configPath,
+			searchTerms: ["activity", "group", "transcript", "turn", "fold"],
 		},
 		{
 			id: "readOutputMode",
@@ -329,6 +343,8 @@ function applySetting(config: ToolDisplayConfig, id: string, value: string): Too
 				...config,
 				enableNativeUserMessageBox: value === "on",
 			};
+		case "groupTranscriptActivity":
+			return { ...config, groupTranscriptActivity: value === "on" };
 		case "readOutputMode":
 			return {
 				...config,

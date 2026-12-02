@@ -93,6 +93,7 @@ interface DiffPalette {
 
 interface DiffRenderOptions {
 	expanded: boolean;
+	expandHint?: string;
 	filePath?: string;
 	previousContent?: string;
 	fileExistedBeforeWrite?: boolean;
@@ -1933,6 +1934,7 @@ function applyLineLimit(
 	maxExpandedLines: number,
 	totalHunks: number,
 	theme: DiffTheme,
+	expandHint?: string,
 ): string[] {
 	const expandedLimit = Number.isFinite(maxExpandedLines)
 		? maxExpandedLines
@@ -1957,6 +1959,7 @@ function applyLineLimit(
 		{
 			remainingLines: remaining,
 			hiddenHunks,
+			expandHint: expanded ? "" : expandHint,
 		},
 		width,
 		DIFF_WIDTH_OPS,
@@ -2143,6 +2146,7 @@ export function renderEditDiffResult(
 				config.expandedPreviewMaxLines,
 				parsed.stats.hunks,
 				theme,
+				options.expandHint,
 			);
 			const frame = renderDiffFrameLine(safeWidth, theme);
 			const renderedLines = mode === "unified"
@@ -2504,6 +2508,7 @@ export function renderWriteDiffResult(
 				config.expandedPreviewMaxLines,
 				data.hunkCount,
 				theme,
+				options.expandHint,
 			);
 			const frame = renderDiffFrameLine(safeWidth, theme);
 			const renderedLines = mode === "unified"

@@ -1,9 +1,11 @@
+import type { MarkdownOptions } from "@earendil-works/pi-tui";
 import { isRecord } from "./tool-metadata.js";
 
 interface MarkdownLike {
   text?: unknown;
   theme?: unknown;
   defaultTextStyle?: unknown;
+  options?: MarkdownOptions;
 }
 
 interface UserMessageLike {
@@ -14,6 +16,7 @@ export interface UserMessageMarkdownState {
   text: string;
   theme: unknown;
   defaultTextStyle?: Record<string, unknown>;
+  options?: MarkdownOptions;
 }
 
 function sanitizeDefaultTextStyle(value: unknown): Record<string, unknown> | undefined {
@@ -60,5 +63,6 @@ export function extractUserMessageMarkdownState(
     text: markdownChild.text,
     theme: markdownChild.theme,
     defaultTextStyle: sanitizeDefaultTextStyle(markdownChild.defaultTextStyle),
+    options: markdownChild.options,
   };
 }

@@ -22,6 +22,7 @@
     }
   },
   "enableNativeUserMessageBox": true,
+  "groupTranscriptActivity": true,
   "readOutputMode": "hidden",
   "searchOutputMode": "hidden",
   "mcpOutputMode": "hidden",

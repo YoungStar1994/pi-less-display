@@ -13,8 +13,10 @@ import {
   type ToolDisplayCapabilities,
 } from "./capabilities.js";
 import { registerToolDisplayOverrides } from "./tool-overrides.js";
+import { onReloadShutdown } from "./extension-lifecycle.js";
 import { disposeAll, resetDisposed } from "./disposable.js";
 import { registerThinkingLabeling } from "./thinking-label.js";
+import { registerTranscriptActivity } from "./transcript-activity.js";
 import registerNativeUserMessageBox from "./user-message-box-native.js";
 import {
   BUILT_IN_TOOL_OVERRIDE_NAMES,
@@ -40,11 +42,7 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
 
   resetDisposed();
 
-  pi.on("session_shutdown", (event: { reason: string }) => {
-    if (event.reason === "reload") {
-      disposeAll();
-    }
-  });
+  onReloadShutdown(pi, disposeAll);
 
   let config: ToolDisplayConfig = initial.config;
   let pendingLoadError = initial.error;
@@ -53,8 +51,8 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
     hasRtkOptimizer: false,
   };
 
-  const refreshCapabilities = (): void => {
-    capabilities = detectToolDisplayCapabilities(pi, process.cwd());
+  const refreshCapabilities = (cwd = process.cwd()): void => {
+    capabilities = detectToolDisplayCapabilities(pi, cwd);
   };
 
   const getConfig = (): ToolDisplayConfig => config;
@@ -86,24 +84,26 @@ export default function toolDisplayExtension(pi: ExtensionAPI): void {
   registerToolDisplayOverrides(pi, getEffectiveConfig);
   registerNativeUserMessageBox(pi, getConfig);
   registerThinkingLabeling(pi);
+  registerTranscriptActivity(pi, () => config.groupTranscriptActivity);
 
   pi.registerCommand("tool-display", {
     description: "Configure tool output rendering (OpenCode-style)",
     handler: async (args, ctx) => {
+      refreshCapabilities(ctx.cwd);
       const { runToolDisplayCommandHandler } = await import("./config-modal.js");
       await runToolDisplayCommandHandler(args, ctx, { getConfig, setConfig, getCapabilities });
     },
   });
 
   pi.on("session_start", async (_event, ctx) => {
-    refreshCapabilities();
+    refreshCapabilities(ctx?.cwd);
     if (pendingLoadError) {
       ctx.ui.notify(pendingLoadError, "warning");
       pendingLoadError = undefined;
     }
   });
 
-  pi.on("before_agent_start", async () => {
-    refreshCapabilities();
+  pi.on("before_agent_start", async (_event, ctx) => {
+    refreshCapabilities(ctx?.cwd);
   });
 }

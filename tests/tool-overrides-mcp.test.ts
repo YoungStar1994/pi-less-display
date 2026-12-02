@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ToolRendererResolver } from "@earendil-works/pi-coding-agent";
 import { isMcpToolCandidate } from "../src/tool-metadata.ts";
 import { registerToolDisplayOverrides } from "../src/tool-overrides.ts";
 import { DEFAULT_TOOL_DISPLAY_CONFIG, type ToolDisplayConfig } from "../src/types.ts";
@@ -143,6 +143,27 @@ test("isMcpToolCandidate recognises pi-mcp-adapter direct tools through sourceIn
 		}),
 		true,
 	);
+});
+
+test("Pi 1.7 keeps native renderers for tools that discover or call MCP tools", () => {
+	const tools = [
+		{ name: "codemode", description: "Find unlisted tools, such as MCP tools." },
+		{ name: "tool_search", description: "Search for tools, including tools of MCP servers." },
+	];
+	let resolve: ToolRendererResolver;
+	const api = {
+		...createExtensionApiStub(tools).api,
+		registerToolRenderer(resolver: ToolRendererResolver) {
+			resolve = resolver;
+		},
+	};
+	registerToolDisplayOverrides(api, () => DEFAULT_TOOL_DISPLAY_CONFIG);
+
+	const native = { renderShell: "self" } as const;
+	for (const { name } of tools) {
+		assert.equal(resolve(name, () => native), native);
+	}
+	assert.notEqual(resolve("mcp__docs__search", () => native), native);
 });
 
 test("isMcpToolCandidate returns false when description is undefined", () => {

@@ -1,4 +1,4 @@
-import { Text } from "@earendil-works/pi-tui";
+import { Text, truncateToWidth } from "@earendil-works/pi-tui";
 import { registerCleanup, registerTimer } from "./disposable.js";
 
 const BASH_SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"] as const;
@@ -32,6 +32,7 @@ interface BashSpinnerStateCarrier {
 interface BashCallRenderContextLike {
 	executionStarted: boolean;
 	isPartial: boolean;
+	expanded?: boolean;
 	invalidate?: () => void;
 	lastComponent?: unknown;
 	state?: unknown;
@@ -136,12 +137,13 @@ function buildCommandDisplay(args: BashCallArgs): string {
 	return prefix ? `${prefix} ${command}` : command;
 }
 
-function buildBashCallText(
+function updateBashCallText(
+	text: BashCallText,
 	args: BashCallArgs,
 	theme: BashCallRenderTheme,
 	spinnerFrame?: string,
 	elapsedMs?: number,
-): string {
+): void {
 	const commandDisplay = buildCommandDisplay(args);
 	const shellSuffix =
 		typeof args.shellPath === "string" &&
@@ -158,7 +160,27 @@ function buildBashCallText(
 			? theme.fg("muted", ` · ${formatElapsed(elapsedMs)}`)
 			: "";
 
-	return `${spinnerPrefix}${theme.fg("toolTitle", theme.bold("$"))} ${theme.fg("accent", commandDisplay)}${shellSuffix}${timeoutSuffix}${elapsedSuffix}`;
+	const prefix = `${spinnerPrefix}${theme.fg("toolTitle", theme.bold("$"))} `;
+	const suffix = shellSuffix + timeoutSuffix + elapsedSuffix;
+	const previewCommand = commandDisplay.trimStart();
+	const firstBreak = previewCommand.search(/[\r\n]/);
+	const preview = firstBreak === -1
+		? previewCommand
+		: `${previewCommand.slice(0, firstBreak).trimEnd()} …`;
+	text.setText(prefix + theme.fg("accent", commandDisplay) + suffix);
+	text.preview = (prefix + theme.fg("accent", preview) + suffix).replaceAll("\t", "   ");
+}
+
+class BashCallText extends Text {
+	expanded = false;
+	preview = "";
+
+	override render(width: number): readonly string[] {
+		if (this.expanded) {
+			return super.render(width);
+		}
+		return width > 0 ? [truncateToWidth(this.preview, width, "…")] : [];
+	}
 }
 
 export function renderBashCall(
@@ -166,7 +188,8 @@ export function renderBashCall(
 	theme: BashCallRenderTheme,
 	context: BashCallRenderContextLike,
 ): Text {
-	const text = context.lastComponent instanceof Text ? context.lastComponent : new Text("", 0, 0);
+	const text = context.lastComponent instanceof BashCallText ? context.lastComponent : new BashCallText("", 0, 0);
+	text.expanded = context.expanded === true;
 	const carrier = toStateCarrier(context.state);
 	const toolCallId = getToolCallId(context);
 	const spinnerState = getOrCreateSpinnerState(toolCallId, carrier);
@@ -174,7 +197,7 @@ export function renderBashCall(
 
 	if (!shouldSpin) {
 		stopSpinner(toolCallId, spinnerState);
-		text.setText(buildBashCallText(args, theme));
+		updateBashCallText(text, args, theme);
 		return text;
 	}
 
@@ -183,13 +206,12 @@ export function renderBashCall(
 		if (!spinnerState.timer && typeof context.invalidate === "function") {
 			const timer = setInterval(() => {
 				spinnerState.frameIndex = (spinnerState.frameIndex + 1) % BASH_SPINNER_FRAMES.length;
-				text.setText(
-					buildBashCallText(
-						args,
-						theme,
-						BASH_SPINNER_FRAMES[spinnerState.frameIndex],
-						Date.now() - (spinnerState.startedAt ?? Date.now()),
-					),
+				updateBashCallText(
+					text,
+					args,
+					theme,
+					BASH_SPINNER_FRAMES[spinnerState.frameIndex],
+					Date.now() - (spinnerState.startedAt ?? Date.now()),
 				);
 				context.invalidate?.();
 			}, BASH_SPINNER_INTERVAL_MS);
@@ -207,6 +229,6 @@ export function renderBashCall(
 	const elapsedMs = spinnerState?.startedAt !== undefined
 		? Date.now() - spinnerState.startedAt
 		: undefined;
-	text.setText(buildBashCallText(args, theme, spinnerFrame, elapsedMs));
+	updateBashCallText(text, args, theme, spinnerFrame, elapsedMs);
 	return text;
 }

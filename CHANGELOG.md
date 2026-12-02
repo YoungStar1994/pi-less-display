@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
+First release as `pi-less-display`, based on MasuRii's `pi-tool-display` 0.5.0.
+
+- Use Pi 1.7's native tool-renderer API and keep the host tool execution pipeline intact.
+- Group tool activity into collapsible turns and batches. Display command previews and statuses with colors selected for the terminal background.
+- Hide completed thinking placeholders and keep `codemode` and `tool_search` on their native renderers.
+- Read legacy display settings until a configuration is saved under the new package name.
+
+Older entries below describe the upstream project.
+
 ## [0.5.0] - 2026-07-03
 
 ### Added

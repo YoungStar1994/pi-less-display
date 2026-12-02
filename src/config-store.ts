@@ -20,8 +20,9 @@ import {
 } from "./types.js";
 import { toRecord } from "./tool-metadata.js";
 
-const CONFIG_DIR = join(resolvePiAgentDir(), "extensions", "pi-tool-display");
-const CONFIG_FILE = join(CONFIG_DIR, "config.json");
+const EXTENSIONS_DIR = join(resolvePiAgentDir(), "extensions");
+const CONFIG_FILE = join(EXTENSIONS_DIR, "pi-less-display", "config.json");
+const LEGACY_CONFIG_FILE = join(EXTENSIONS_DIR, "pi-tool-display", "config.json");
 
 interface LegacyToolDisplayConfigSource extends Partial<ToolDisplayConfig> {
 	registerReadToolOverride?: unknown;
@@ -215,6 +216,10 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 			source.enableNativeUserMessageBox,
 			DEFAULT_TOOL_DISPLAY_CONFIG.enableNativeUserMessageBox,
 		),
+		groupTranscriptActivity: toBoolean(
+			source.groupTranscriptActivity,
+			DEFAULT_TOOL_DISPLAY_CONFIG.groupTranscriptActivity,
+		),
 		readOutputMode: toReadOutputMode(source.readOutputMode),
 		searchOutputMode: toSearchOutputMode(source.searchOutputMode),
 		mcpOutputMode: toMcpOutputMode(source.mcpOutputMode),
@@ -240,7 +245,11 @@ export function normalizeToolDisplayConfig(raw: unknown): ToolDisplayConfig {
 	};
 }
 
-export function loadToolDisplayConfig(configFile = CONFIG_FILE): ConfigLoadResult {
+function getConfigReadPath(): string {
+	return !existsSync(CONFIG_FILE) && existsSync(LEGACY_CONFIG_FILE) ? LEGACY_CONFIG_FILE : CONFIG_FILE;
+}
+
+export function loadToolDisplayConfig(configFile = getConfigReadPath()): ConfigLoadResult {
 	const fingerprint = getConfigFingerprint(configFile);
 	if (cachedConfigResult && cachedConfigFile === configFile && cachedConfigFingerprint === fingerprint) {
 		return cloneLoadResult(cachedConfigResult);

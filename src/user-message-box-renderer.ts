@@ -28,13 +28,10 @@ export interface UserMessageTheme extends UserMessageBackgroundTheme {
   bold?(text: string): string;
 }
 
-interface CachedUserMessageMarkdownRenderer {
-  text: string;
-  theme: unknown;
-  defaultTextStyle?: Record<string, unknown>;
-  renderer: { render(width: number): string[] };
+interface CachedUserMessageMarkdownRenderer extends UserMessageMarkdownState {
+  renderer: { render(width: number): readonly string[] };
   renderedWidth: number;
-  renderedLines: string[];
+  renderedLines: readonly string[];
 }
 
 interface CachedUserMessageFinalOutput {
@@ -44,12 +41,13 @@ interface CachedUserMessageFinalOutput {
   text?: string;
   markdownTheme?: unknown;
   defaultTextStyle?: Record<string, unknown>;
+  options?: UserMessageMarkdownState["options"];
   output: string[];
 }
 
 interface CachedUserMessageBodyLines {
   width: number;
-  lines: string[];
+  lines: readonly string[];
 }
 
 const MIN_BORDER_WIDTH = 8;
@@ -146,13 +144,14 @@ function wrapContentLine(
 
 function createMarkdownRenderer(
   markdownState: UserMessageMarkdownState,
-): { render(width: number): string[] } {
+): { render(width: number): readonly string[] } {
   return new Markdown(
     markdownState.text,
     0,
     0,
     markdownState.theme as MarkdownTheme,
     markdownState.defaultTextStyle as DefaultTextStyle | undefined,
+    markdownState.options,
   );
 }
 
@@ -199,11 +198,12 @@ function hasSameDefaultTextStyle(
 }
 
 function hasSameMarkdownState(
-  cached: Pick<CachedUserMessageMarkdownRenderer, "text" | "theme" | "defaultTextStyle">,
+  cached: Pick<CachedUserMessageMarkdownRenderer, "text" | "theme" | "defaultTextStyle" | "options">,
   state: UserMessageMarkdownState,
 ): boolean {
   return cached.text === state.text
     && cached.theme === state.theme
+    && cached.options === state.options
     && hasSameDefaultTextStyle(cached.defaultTextStyle, state.defaultTextStyle);
 }
 
@@ -227,6 +227,7 @@ function hasSameFinalOutputState(
         text: cached.text ?? "",
         theme: cached.markdownTheme,
         defaultTextStyle: cached.defaultTextStyle,
+        options: cached.options,
       },
       markdownState,
     );
@@ -254,6 +255,7 @@ function toFinalOutputCacheEntry(
     text: markdownState.text,
     markdownTheme: markdownState.theme,
     defaultTextStyle: markdownState.defaultTextStyle,
+    options: markdownState.options,
     output,
   };
 }
@@ -274,12 +276,12 @@ export function shouldBypassUserMessageMarkdownRebuild(
 export function createUserMessageMarkdownLineRenderer(
   buildRenderer: (
     markdownState: UserMessageMarkdownState,
-  ) => { render(width: number): string[] } = createMarkdownRenderer,
+  ) => { render(width: number): readonly string[] } = createMarkdownRenderer,
 ): (
   instance: object,
   markdownState: UserMessageMarkdownState,
   width: number,
-) => string[] {
+) => readonly string[] {
   const cache = new WeakMap<object, CachedUserMessageMarkdownRenderer>();
 
   return (instance, markdownState, width) => {
@@ -298,9 +300,7 @@ export function createUserMessageMarkdownLineRenderer(
     const renderedLines = renderer.render(width);
 
     cache.set(instance, {
-      text: markdownState.text,
-      theme: markdownState.theme,
-      defaultTextStyle: markdownState.defaultTextStyle,
+      ...markdownState,
       renderer,
       renderedWidth: width,
       renderedLines,
@@ -316,12 +316,12 @@ const renderCachedUserMessageMarkdownLines =
 function renderUserMessageBodyLines(
   instance: unknown,
   innerWidth: number,
-  originalRender: (width: number) => string[],
+  originalRender: (width: number) => readonly string[],
   markdownState: UserMessageMarkdownState | undefined,
   originalBodyLineCache?: WeakMap<object, CachedUserMessageBodyLines>,
-): string[] {
+): readonly string[] {
   if (typeof instance !== "object" || instance === null) {
-    return originalRender.call(instance, innerWidth) as string[];
+    return originalRender.call(instance, innerWidth);
   }
 
   if (!markdownState) {
@@ -330,13 +330,13 @@ function renderUserMessageBodyLines(
       return cached.lines;
     }
 
-    const lines = originalRender.call(instance, innerWidth) as string[];
+    const lines = originalRender.call(instance, innerWidth);
     originalBodyLineCache?.set(instance, { width: innerWidth, lines });
     return lines;
   }
 
   if (shouldBypassUserMessageMarkdownRebuild(markdownState)) {
-    return originalRender.call(instance, innerWidth) as string[];
+    return originalRender.call(instance, innerWidth);
   }
 
   try {
@@ -346,7 +346,7 @@ function renderUserMessageBodyLines(
       innerWidth,
     );
   } catch {
-    return originalRender.call(instance, innerWidth) as string[];
+    return originalRender.call(instance, innerWidth);
   }
 }
 
@@ -362,10 +362,10 @@ export function patchNativeUserMessagePrototype(
     prototype,
     USER_MESSAGE_PATCH_VERSION,
     (originalRender) =>
-      function renderWithNativeUserBorder(width: number): string[] {
+      function renderWithNativeUserBorder(width: number): readonly string[] {
         const safeWidth = Math.max(0, Math.floor(width));
         if (!isEnabled() || safeWidth < MIN_BORDER_WIDTH) {
-          return originalRender.call(this, safeWidth) as string[];
+          return originalRender.call(this, safeWidth);
         }
 
         const canCacheFinalOutput = typeof this === "object" && this !== null;
@@ -373,7 +373,7 @@ export function patchNativeUserMessagePrototype(
           ? extractUserMessageMarkdownState(this as { children?: unknown[] })
           : undefined;
         if (markdownState && shouldBypassUserMessageMarkdownRebuild(markdownState)) {
-          return originalRender.call(this, safeWidth) as string[];
+          return originalRender.call(this, safeWidth);
         }
 
         const theme = getTheme();

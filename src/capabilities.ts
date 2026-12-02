@@ -14,7 +14,8 @@ export interface ToolDisplayCapabilities {
 function hasMcpTooling(pi: ExtensionAPI): boolean {
 	try {
 		const allTools = pi.getAllTools();
-		return allTools.some((tool) => isMcpToolCandidate(tool));
+		return allTools.some((tool) => isMcpToolCandidate(tool))
+			|| (typeof pi.getMcpServers === "function" && pi.getMcpServers().length > 0);
 	} catch (error) {
 		logToolDisplayDebug("MCP capability detection failed.", error);
 		return false;
