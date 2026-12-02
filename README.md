@@ -1,6 +1,6 @@
 # pi-less-display
 
-[![npm version](https://img.shields.io/npm/v/pi-less-display)](https://www.npmjs.com/package/pi-less-display)
+[![GitHub release](https://img.shields.io/github/v/release/YoungStar1994/pi-less-display)](https://github.com/YoungStar1994/pi-less-display/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A compact terminal transcript for the [Pi coding agent](https://pi.dev), derived from [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display).
@@ -26,10 +26,10 @@ Pi 1.7 groups tool activity into foldable turns and batches. During a turn, the 
 
 ## Installation
 
-### npm
+### GitHub
 
 ```bash
-pi install npm:pi-less-display
+pi install git:github.com/YoungStar1994/pi-less-display@v0.6.0
 ```
 
 Tested with Pi 1.7.0 and Node.js 22.19.0 or newer. Open `/tool-display` to configure the extension. If upgrading from `pi-tool-display`, disable the original extension in Pi's extension list to avoid duplicate renderers.

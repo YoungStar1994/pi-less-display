@@ -79,5 +79,13 @@
       "name": "MasuRii",
       "url": "https://github.com/MasuRii"
     }
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YoungStar1994/pi-less-display.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YoungStar1994/pi-less-display/issues"
+  },
+  "homepage": "https://github.com/YoungStar1994/pi-less-display#readme"
 }
