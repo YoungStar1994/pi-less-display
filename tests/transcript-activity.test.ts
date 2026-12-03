@@ -124,22 +124,25 @@ test("Pi transcript activity displays elapsed time only on the outer turn", (t) 
     click("1 read · 1 command");
     bash.updateResult({ content: [{ type: "text", text: "command output" }], isError: false, durationMs: 1200 });
     const answer = assistant([]);
-    const stream = (content: unknown[]) => ({ role: "assistant", stopReason: "stop", content } as never);
+    const stream = (content: unknown[], metadata: object = {}) =>
+      ({ role: "assistant", stopReason: "pending", content, ...metadata } as never);
     chat.addChild(answer);
     answer.updateContent(stream([{ type: "text", text: " " }]), true);
     assert.match(render().join("\n"), /▾ Turn · running · 6s/);
-    answer.updateContent(stream([{ type: "text", text: "The check" }]), true);
+    const finalStart = { api: "openai-responses", stopReason: "stop" };
+    answer.updateContent(stream([{ type: "text", text: "The check" }], finalStart), true);
     const firstText = render().join("\n");
     assert.match(firstText, /▸ Turn · running · 6s · 2 actions\n\n The check$/m);
     assert.doesNotMatch(firstText, /2 calls|I will check the work/);
     click("Turn · running");
-    answer.updateContent(stream([{ type: "text", text: "The check is complete." }]), true);
+    const finalEnd = { ...finalStart, rawStopReason: "completed" };
+    answer.updateContent(stream([{ type: "text", text: "The check is complete." }], finalEnd), true);
     assert.match(render().join("\n"), /▾ Turn · running · 6s[\s\S]*▸ 2 calls\n[\s\S]*The check is complete\./);
     click("Turn · running");
     t.mock.timers.tick(5000);
     assert.match(render().join("\n"), /▸ Turn · running · 11s · 2 actions\n\n The check is complete\.$/m);
 
-    answer.updateContent(stream([{ type: "text", text: "The check is complete." }]), false);
+    answer.updateContent(stream([{ type: "text", text: "The check is complete." }], finalEnd), false);
     session.isStreaming = false;
     const collapsed = render().join("\n");
     assert.match(collapsed, /▸ Turn · 11s · 2 actions$/m);
@@ -198,14 +201,35 @@ test("Pi transcript activity displays elapsed time only on the outer turn", (t) 
       type: "text", text: "I found the files.", textSignature: JSON.stringify({ v: 1, id: "msg_123", phase: "commentary" }),
     }]), true);
     assert.match(render().join("\n"), /▾ Turn · running · 0s · 10 actions/);
-    progress.updateContent(stream([{ type: "text", text: "Here is what I found." }]), true);
+    const unconfirmed = [{ type: "text", text: "I found the files. I will check another one." }];
+    progress.updateContent(stream(unconfirmed, { api: "openai-codex-responses" }), true);
+    assert.match(render().join("\n"), /▾ Turn · running · 0s · 10 actions/);
+    progress.updateContent(stream(unconfirmed, { api: "openai-completions", stopReason: "stop" }), true);
+    assert.match(render().join("\n"), /▾ Turn · running · 0s · 10 actions/);
+    progress.updateContent(stream(unconfirmed, finalEnd), false);
+    assert.match(render().join("\n"), /▾ Turn · running · 0s · 10 actions/);
+    progress.updateContent(stream([{
+      type: "text", text: "Here is what I found.", textSignature: JSON.stringify({ v: 1, id: "msg_456", phase: "final_answer" }),
+    }]), true);
     assert.match(render().join("\n"), /▸ Turn · running · 0s · 10 actions · 1 failed\n\n Here is what I found\./);
     progress.updateContent(stream([
       { type: "text", text: "Here is what I found." },
       { type: "toolCall", id: "another", name: "read", arguments: { path: "more.txt" } },
     ]), true);
-    chat.addChild(tool("read", "another", { path: "more.txt" }));
+    const another = tool("read", "another", { path: "more.txt" });
+    chat.addChild(another);
     assert.match(render().join("\n"), /▾ Turn · running · 0s · 11 actions[\s\S]*   Here is what I found\./);
+
+    another.updateResult({ content: [{ type: "text", text: "result" }], isError: false });
+    const unmarkedAnswer = assistant([]);
+    chat.addChild(unmarkedAnswer);
+    const body = [{ type: "text", text: "All checks are complete." }];
+    unmarkedAnswer.updateContent(stream(body, { api: "anthropic-messages" }), true);
+    assert.match(render().join("\n"), /▾ Turn · running · 0s · 11 actions/);
+    unmarkedAnswer.updateContent(stream(body, { api: "anthropic-messages", stopReason: "stop" }), false);
+    assert.match(render().join("\n"), /▾ Turn · running · 0s · 11 actions/);
+    session.isStreaming = false;
+    assert.match(render().join("\n"), /▸ Turn · 0s · 11 actions · 1 failed\n\n All checks are complete\.$/m);
   } finally {
     disposeAll();
     resetDisposed();

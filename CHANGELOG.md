@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-03
+
+- Keep the turn open during streamed progress updates. Collapse early when Pi signals a final answer, and otherwise collapse when the turn settles.
+
 ## [0.6.2] - 2026-12-03
 
 - Show elapsed time on the outer turn. Collapse the activity when the final reply starts streaming and reopen it if the assistant resumes tool use.

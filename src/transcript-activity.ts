@@ -61,7 +61,12 @@ const RECENT_TOOL_CALLS = 5;
 interface AssistantRowState {
   isStreaming: boolean;
   hasToolCalls: boolean;
-  lastMessage?: { stopReason: string; content: { type: string; text?: string; textSignature?: string }[] };
+  lastMessage?: {
+    api?: string;
+    stopReason: string;
+    rawStopReason?: string;
+    content: { type: string; text?: string; textSignature?: string }[];
+  };
 }
 
 interface CompactionRowState {
@@ -124,22 +129,26 @@ function isFinalReply(row: AssistantMessageComponent): boolean {
     || (message.stopReason === "stop" && hasVisibleReply(state));
 }
 
-function hasStartedReply(row: AssistantMessageComponent): boolean {
+function hasStartedReply(row: AssistantMessageComponent, alreadyConfirmed: boolean): boolean {
   const state = row as unknown as AssistantRowState;
   const message = state.lastMessage;
   if (!message || state.hasToolCalls || message.stopReason === "toolUse") return false;
   const text = message.content.findLast((block) => block.type === "text" && block.text?.trim());
   if (!text) return false;
-  // Pi may attach the phase after streaming the first text. Until then the reply is provisional.
   if (text.textSignature?.startsWith("{")) {
     try {
       const { v, phase } = JSON.parse(text.textSignature);
-      if (v === 1 && phase === "commentary") return false;
+      if (v === 1 && (phase === "commentary" || phase === "final_answer")) return phase === "final_answer";
     } catch {
       // Older or incomplete signatures have no phase information.
     }
   }
-  return state.isStreaming || isFinalReply(row);
+  if (alreadyConfirmed) return true;
+
+  // Pi's Responses adapters switch from pending to stop as soon as a final-answer item starts.
+  // Once a terminal event supplies rawStopReason, stop alone no longer identifies a phase.
+  return state.isStreaming && message.stopReason === "stop" && message.rawStopReason === undefined
+    && (message.api === "openai-responses" || message.api === "openai-codex-responses" || message.api === "azure-openai-responses");
 }
 
 function leadsIntoTools(rows: readonly Component[], i: number): boolean {
@@ -513,7 +522,7 @@ function attachActivityView(
     const live = currentRun && (runningPrompt === prompt || (!final && !settledPrompts.has(prompt)));
     const previousReply = streamingReplies.get(prompt);
     const reply = live && calls.length > 0 && last instanceof AssistantMessageComponent
-      && calls.every((row) => !toolState(row).isPartial) && hasStartedReply(last) ? last : undefined;
+      && calls.every((row) => !toolState(row).isPartial) && hasStartedReply(last, last === previousReply) ? last : undefined;
     if (live) {
       runningPrompt = prompt;
       hasRunningTurn = true;
