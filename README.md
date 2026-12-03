@@ -10,6 +10,7 @@ Pi 1.7 groups tool activity into foldable turns and batches. During a turn, the 
 ## Features
 
 - **Foldable transcript activity** with turn summaries, tool batches, one-line command previews, and status colors
+- **Compaction history** with an expandable summary marker and the full active-branch transcript in chronological order
 - **Compact built-in tool rendering** for `read`, `grep`, `find`, `ls`, `bash`, `edit`, and `write`
 - **MCP-aware rendering** with hidden, summary, and preview modes
 - **Opt-in custom tool overrides** for noisy extension tools, defaulting to generic rendering unless `kind: "mcp"` is selected
@@ -26,10 +27,16 @@ Pi 1.7 groups tool activity into foldable turns and batches. During a turn, the 
 
 ## Installation
 
+### npm
+
+```bash
+pi install npm:pi-less-display
+```
+
 ### GitHub
 
 ```bash
-pi install git:github.com/YoungStar1994/pi-less-display@v0.6.0
+pi install git:github.com/YoungStar1994/pi-less-display@v0.6.1
 ```
 
 Tested with Pi 1.7.0 and Node.js 22.19.0 or newer. Open `/tool-display` to configure the extension. If upgrading from `pi-tool-display`, disable the original extension in Pi's extension list to avoid duplicate renderers.

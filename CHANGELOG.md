@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-03
+
+- Keep the active branch's prompts, replies, and tools in chronological order after context compaction and on session resume.
+- Show compaction as a single line with the original token count. Click the line to expand or collapse the summary.
+
 ## [0.6.0] - 2026-12-02
 
 First release as `pi-less-display`, based on MasuRii's `pi-tool-display` 0.5.0.

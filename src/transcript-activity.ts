@@ -1,17 +1,21 @@
 import { stripVTControlCharacters } from "node:util";
 import {
   AssistantMessageComponent,
+  CompactionSummaryMessageComponent,
   InteractiveMode,
   SkillInvocationMessageComponent,
   ToolExecutionComponent,
   UserMessageComponent,
   type ExtensionAPI,
   type ExtensionUIContext,
+  type MarkdownTransformer,
+  type SessionEntry,
+  type SessionManager,
   type Theme,
   type ThemeAppearance,
   type ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
-import { Box, Container, MouseRegion, Spacer, parseColor, truncateToWidth, type Component, type TerminalColors } from "@earendil-works/pi-tui";
+import { Box, Container, Markdown, MouseRegion, Spacer, parseColor, truncateToWidth, type Component, type MarkdownTheme, type TerminalColors } from "@earendil-works/pi-tui";
 import { registerCleanup } from "./disposable.js";
 import { shortenPath } from "./render-utils.js";
 import { getTextField } from "./tool-metadata.js";
@@ -22,10 +26,12 @@ interface InteractiveTranscript {
   chatContainer: Container;
   toolOutputExpanded: boolean;
   session: { isStreaming: boolean };
+  sessionManager: Pick<SessionManager, "getBranch">;
   themeController?: { terminalColors?: TerminalColors; getTerminalTheme(): ThemeAppearance };
   ui: { requestRender(): void };
   getRegisteredToolDefinition(name: string): ToolRenderers | undefined;
   createExtensionUIContext(): ExtensionUIContext;
+  renderSessionEntries(entries: SessionEntry[], options?: { updateFooter?: boolean; populateHistory?: boolean }): void;
 }
 
 interface ToolRowState {
@@ -41,6 +47,39 @@ interface AssistantRowState {
   isStreaming: boolean;
   hasToolCalls: boolean;
   lastMessage?: { stopReason: string; content: { type: string; text?: string }[] };
+}
+
+interface CompactionRowState {
+  expanded: boolean;
+  message: { tokensBefore: number; summary: string };
+  markdownTheme: MarkdownTheme;
+  markdownTransformers: readonly MarkdownTransformer[];
+  messageId?: string;
+  timestamp?: string;
+}
+
+function compactionState(row: CompactionSummaryMessageComponent): CompactionRowState {
+  return row as unknown as CompactionRowState;
+}
+
+function compactionMarkdown(state: CompactionRowState): Markdown {
+  return new Markdown(state.message.summary, 0, 0, state.markdownTheme, undefined, {
+    transform(markdown, availableWidth) {
+      const context = {
+        messageType: "summary" as const, isStreaming: false, availableWidth,
+        messageId: state.messageId, timestamp: state.timestamp,
+      };
+      for (const transform of state.markdownTransformers) {
+        try {
+          const next = transform(markdown, context);
+          if (typeof next === "string") markdown = next;
+        } catch {
+          // As in Pi, one transformer failure should not hide the summary.
+        }
+      }
+      return markdown;
+    },
+  });
 }
 
 function toolState(row: ToolExecutionComponent): ToolRowState {
@@ -233,6 +272,8 @@ function attachActivityView(
   const items = new WeakMap<ToolExecutionComponent, Disclosure>();
   const groups = new WeakMap<ToolExecutionComponent, Disclosure>();
   const turns = new WeakMap<Component, Disclosure>();
+  const compactions = new WeakMap<CompactionSummaryMessageComponent, Disclosure>();
+  const compactionSummaries = new WeakMap<Component[], Markdown>();
   const gaps = new WeakMap<Component, ActivityGap>();
   const liveDefaults = new WeakMap<Component, boolean>();
   const settledPrompts = new WeakSet<Component>();
@@ -270,6 +311,29 @@ function attachActivityView(
       gaps.set(row, gap);
     }
     return gap;
+  }
+
+  function compactionMarker(row: CompactionSummaryMessageComponent): Disclosure {
+    let marker = compactions.get(row);
+    if (!marker) {
+      marker = new Disclosure(() => {
+        row.setExpanded(!compactionState(row).expanded);
+        host.ui.requestRender();
+      });
+      compactions.set(row, marker);
+    }
+    const state = compactionState(row);
+    const caret = state.expanded ? "▾" : "▸";
+    const label = paint(`${caret} Context compacted`, "teal", true);
+    const title = ` ${label} · ${state.message.tokensBefore.toLocaleString()} tokens before`;
+    if (!state.expanded) return marker.update(title, [], false);
+    // Pi replaces the child array when it rebuilds the summary for a theme change or toggle.
+    let summary = compactionSummaries.get(row.children);
+    if (!summary) {
+      summary = compactionMarkdown(state);
+      compactionSummaries.set(row.children, summary);
+    }
+    return marker.update(title, [summary], true);
   }
 
   function groupTools(rows: readonly Component[], live = false): Component[] {
@@ -359,7 +423,9 @@ function attachActivityView(
   }
 
   const render: Container["render"] = (width) => {
-    showingActivity = isEnabled();
+    const rows = chat.children;
+    const groupActivity = isEnabled();
+    showingActivity = groupActivity || rows.some((row) => row instanceof CompactionSummaryMessageComponent);
     if (!showingActivity) return originalRender.call(chat, width);
     const terminal = host.themeController;
     palette = terminal && (terminal.terminalColors?.background || process.env.COLORFGBG)
@@ -370,19 +436,29 @@ function attachActivityView(
       selections = new WeakMap();
       liveSelections = new WeakMap();
     }
-    const rows = chat.children;
+    if (!groupActivity) {
+      view.children = rows.map((row) => row instanceof CompactionSummaryMessageComponent ? compactionMarker(row) : row);
+      return view.render(width);
+    }
     const display: Component[] = [];
     let prompt: Component | undefined;
     let start = 0;
     for (let i = 0; i <= rows.length; i++) {
-      if (i < rows.length && !isPrompt(rows[i])) continue;
+      const row = rows[i];
+      const isCompaction = row instanceof CompactionSummaryMessageComponent;
+      if (row && !isCompaction && !isPrompt(row)) continue;
       const section = rows.slice(start, i);
       const currentRun = i === rows.length && host.session.isStreaming;
       const sectionView = prompt ? groupTurn(prompt, section, currentRun) : groupTools(section, currentRun);
       for (const row of sectionView) display.push(row);
-      if (i < rows.length) {
-        prompt = rows[i];
-        display.push(prompt);
+      if (isCompaction) {
+        const previous = display.at(-1);
+        if (previous && !(previous instanceof Spacer)) display.push(gapAfter(previous));
+        display.push(compactionMarker(row));
+        prompt = undefined;
+      } else if (row) {
+        prompt = row;
+        display.push(row);
       }
       start = i + 1;
     }
@@ -411,6 +487,7 @@ export function registerTranscriptActivity(pi: ExtensionAPI, isEnabled: () => bo
   const prototype = InteractiveMode.prototype as unknown as InteractiveTranscript;
   const originalToolDefinition = prototype.getRegisteredToolDefinition;
   const originalUIContext = prototype.createExtensionUIContext;
+  const originalRenderEntries = prototype.renderSessionEntries;
   if (typeof originalToolDefinition !== "function" || typeof originalUIContext !== "function") return;
 
   let theme: Theme | undefined;
@@ -431,8 +508,29 @@ export function registerTranscriptActivity(pi: ExtensionAPI, isEnabled: () => bo
     attach(this);
     return context;
   };
+  const renderEntries: InteractiveTranscript["renderSessionEntries"] = function (this: InteractiveTranscript, entries, options) {
+    attach(this);
+    if (this.chatContainer.children.length === 0 || entries[0]?.type === "compaction") {
+      const branch = this.sessionManager.getBranch();
+      const checkpoint = branch.findLastIndex((entry) => entry.type === "compaction");
+      if (checkpoint >= 0) {
+        if (entries[0]?.id === branch[checkpoint].id) {
+          // Pi puts the latest compaction first in the context list used by resume and reload.
+          entries = branch;
+        } else {
+          // Live compaction inserts its own summary after this call. Boundary compaction can have a second pass.
+          const afterCheckpoint = branch.slice(checkpoint + 1);
+          const lastEntryId = entries.at(-1)?.id;
+          const lastRendered = afterCheckpoint.findIndex((entry) => entry.id === lastEntryId);
+          entries = branch.slice(0, checkpoint).concat(afterCheckpoint.slice(0, lastRendered + 1));
+        }
+      }
+    }
+    return originalRenderEntries.call(this, entries, options);
+  };
   prototype.getRegisteredToolDefinition = getToolDefinition;
   prototype.createExtensionUIContext = createUIContext;
+  if (typeof originalRenderEntries === "function") prototype.renderSessionEntries = renderEntries;
   pi.on("session_start", (_event, ctx) => { theme = ctx?.ui?.theme ?? theme; });
   registerCleanup(() => {
     if (prototype.getRegisteredToolDefinition === getToolDefinition) {
@@ -440,6 +538,9 @@ export function registerTranscriptActivity(pi: ExtensionAPI, isEnabled: () => bo
     }
     if (prototype.createExtensionUIContext === createUIContext) {
       prototype.createExtensionUIContext = originalUIContext;
+    }
+    if (prototype.renderSessionEntries === renderEntries) {
+      prototype.renderSessionEntries = originalRenderEntries;
     }
     for (const dispose of views.values()) dispose();
     views.clear();

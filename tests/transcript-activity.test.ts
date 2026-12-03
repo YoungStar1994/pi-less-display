@@ -3,7 +3,9 @@ import test from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import {
   AssistantMessageComponent,
+  CompactionSummaryMessageComponent,
   InteractiveMode,
+  SessionManager,
   ToolExecutionComponent,
   UserMessageComponent,
   getMarkdownTheme,
@@ -131,6 +133,111 @@ test("Pi transcript activity folds the turn, tool group, and command independent
     click("Turn · 2 actions");
     assert.equal(render().join("\n"), collapsed);
     assert.ok(chat.children.includes(bash), "Pi retains its native tool row");
+  } finally {
+    disposeAll();
+    resetDisposed();
+  }
+});
+
+test("compaction keeps the active transcript in order with an expandable marker", async () => {
+  initTheme("dark");
+  resetDisposed();
+  registerTranscriptActivity({ on() {}, registerToolRenderer() {} } as unknown as ExtensionAPI, () => true);
+
+  try {
+    const manager = SessionManager.inMemory(process.cwd());
+    const timestamp = Date.now();
+    const user = (text: string) => manager.appendMessage({ role: "user", content: text, timestamp });
+    const reply = (text: string) => manager.appendMessage({
+      role: "assistant", content: [{ type: "text", text }], stopReason: "stop", timestamp,
+    } as never);
+    const oldPrompt = user("Original question");
+    manager.appendMessage({
+      role: "assistant", stopReason: "toolUse", timestamp,
+      content: [{ type: "toolCall", id: "read-original", name: "read", arguments: { path: "original.txt" } }],
+    } as never);
+    manager.appendMessage({
+      role: "toolResult", toolCallId: "read-original", toolName: "read", isError: false, timestamp,
+      content: [{ type: "text", text: "Original file contents" }],
+    });
+    const originalReply = reply("Original answer");
+    user("Inactive branch question");
+    manager.branch(originalReply);
+    const retained = user("Retained question");
+    reply("Retained answer");
+
+    const chat = new Container();
+    const host = Object.create(InteractiveMode.prototype);
+    Object.defineProperties(host, {
+      chatContainer: { value: chat },
+      isInitialized: { value: true },
+      session: { value: {
+        isStreaming: false,
+        extensionRunner: { resolveToolRenderers() {}, getMessageRenderer() {} },
+        getToolDefinition() {},
+      } },
+      sessionManager: { value: manager },
+      toolOutputExpanded: { value: false },
+      settingsManager: { value: {
+        getNotices: () => ({}), getShowTerminalProgress: () => false,
+        getShowImages: () => false, getImageWidthCells: () => 80, isProjectTrusted: () => true,
+      } },
+      footer: { value: { invalidate() {} } },
+      editor: { value: {} },
+      programStatus: { value: { handleEvent() {} } },
+      ui: { value: { requestRender() {} } },
+      pendingTools: { value: new Map() },
+      entriesRenderedByBoundaryCompaction: { value: new Set() },
+      getMarkdownThemeWithSettings: { value: getMarkdownTheme },
+      getMarkdownTransformers: { value: () => [(markdown: string) => markdown.replace("Manual", "Transformed")] },
+      hiddenThinkingLabel: { value: "Thinking…" },
+      outputPad: { value: 1 },
+      clearStatusIndicator: { value: () => {} },
+      flushCompactionQueue: { value: () => {} },
+      updateEditorBorderColor: { value: () => {} },
+    });
+    const render = () => chat.render(100).map((line) => stripVTControlCharacters(line).trimEnd());
+    host.renderInitialMessages();
+
+    const summary = "Manual **summary**";
+    const firstTokens = 12345;
+    manager.appendCompaction(summary, retained, firstTokens);
+    const modelContext = manager.buildContextEntries();
+    await host.handleEvent({ type: "compaction_end", reason: "manual", result: { summary, tokensBefore: firstTokens } });
+    const manual = render().join("\n");
+    assert.match(manual, /Original question[\s\S]*Turn · 1 action[\s\S]*Original answer[\s\S]*Retained answer[\s\S]*▸ Context compacted/);
+    assert.doesNotMatch(manual, /Inactive branch question|Manual summary|Transformed summary/);
+    assert.deepEqual(manager.buildContextEntries(), modelContext);
+    assert.ok(!modelContext.some((entry) => entry.id === oldPrompt));
+
+    const marker = chat.children.find((row) => row instanceof CompactionSummaryMessageComponent);
+    assert.ok(marker instanceof CompactionSummaryMessageComponent);
+    const click = (y: number) => chat.handleMouse({
+      type: "click", button: "left", x: 1, y, width: 100, height: render().length,
+      screenX: 1, screenY: y, shift: false, alt: false, ctrl: false,
+    });
+    const index = render().findIndex((line) => line.includes("Context compacted"));
+    assert.equal(render()[index]?.trim(), `▸ Context compacted · ${firstTokens.toLocaleString()} tokens before`);
+    assert.equal(click(index)?.handled, true);
+    assert.match(render().join("\n"), /▾ Context compacted[^\n]+\n +Transformed summary/);
+    marker.setExpanded(false);
+    assert.equal(render().join("\n"), manual);
+    assert.ok(chat.render(16).every((line) => visibleWidth(line) <= 16));
+
+    const boundary = manager.getEntry(manager.appendCompaction("Boundary summary", null, 23456));
+    const later = manager.getEntry(manager.appendCustomMessageEntry("example", "After checkpoint", true));
+    await host.handleEvent({ type: "entry_appended", entry: boundary });
+    await host.handleEvent({ type: "entry_appended", entry: later });
+    const compacted = render().join("\n");
+    assert.match(compacted, /Original answer[\s\S]*Retained answer[\s\S]*Context compacted[^\n]+\n[\s\S]*Context compacted[^\n]+\n[\s\S]*After checkpoint/);
+    assert.equal(compacted.match(/After checkpoint/g)?.length, 1);
+    assert.equal(compacted.match(/Context compacted/g)?.length, 2);
+
+    host.rebuildChatFromMessages();
+    assert.equal(render().join("\n"), compacted);
+    chat.clear();
+    host.renderInitialMessages();
+    assert.ok(render().join("\n").startsWith(compacted));
   } finally {
     disposeAll();
     resetDisposed();
