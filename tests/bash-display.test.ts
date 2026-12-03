@@ -194,12 +194,12 @@ test("renderBashCall no spinner when isPartial is false even if executionStarted
 	assert.equal(renderedText(text), "$ npm test");
 });
 
-test("renderBashCall shows spinner when executionStarted and isPartial are true", () => {
+test("renderBashCall shows a spinner without an elapsed time suffix", () => {
 	const state: Record<string, unknown> = {};
 	const { text, stop } = createSpinningBashCall({ command: "npm test" }, state);
 	try {
 		const rendered = renderedText(text);
-		assert.match(rendered, /^⠋ \$ npm test · 0s$/);
+		assert.equal(rendered, "⠋ $ npm test");
 	} finally {
 		stop();
 	}
@@ -273,7 +273,6 @@ test("renderBashCall stores state under __piToolDisplayBashSpinner key", () => {
 		assert.ok(state[BASH_SPINNER_STATE_KEY] !== undefined);
 		const spinnerState = state[BASH_SPINNER_STATE_KEY] as Record<string, unknown>;
 		assert.equal(typeof spinnerState.frameIndex, "number");
-		assert.equal(typeof spinnerState.startedAt, "number");
 	} finally {
 		stop();
 	}
@@ -322,19 +321,6 @@ test("renderBashCall creates spinner state when state is an array (arrays are ob
 	const spyState = (stateArray as unknown as Record<string, unknown>)[BASH_SPINNER_STATE_KEY] as Record<string, unknown> | undefined;
 	if (spyState?.timer) {
 		clearInterval(spyState.timer as ReturnType<typeof setInterval>);
-	}
-});
-
-// ─── Elapsed Time Formatting ─────────────────────────────────────────────────
-
-test("renderBashCall shows elapsed seconds when spinning and under 60s", () => {
-	const state: Record<string, unknown> = {};
-	state[BASH_SPINNER_STATE_KEY] = { frameIndex: 0, startedAt: Date.now() };
-	const { text, stop } = createSpinningBashCall({ command: "npm test" }, state);
-	try {
-		assert.match(renderedText(text), /· \d+s$/);
-	} finally {
-		stop();
 	}
 });
 

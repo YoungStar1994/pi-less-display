@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-03
+
+- Show elapsed time on the outer turn. Collapse the activity when the final reply starts streaming and reopen it if the assistant resumes tool use.
+- Collapse tool batches by default. Summarize each batch with its call count, pending and running status, and failures. A single running call gets a short preview.
+- Show recent calls, failures, and unfinished work when opening a long batch. Earlier consecutive successful calls can be opened separately.
+
 ## [0.6.1] - 2026-12-03
 
 - Keep the active branch's prompts, replies, and tools in chronological order after context compaction and on session resume.

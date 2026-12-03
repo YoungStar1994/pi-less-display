@@ -5,7 +5,7 @@
 
 A compact terminal transcript for the [Pi coding agent](https://pi.dev), derived from [MasuRii/pi-tool-display](https://github.com/MasuRii/pi-tool-display).
 
-Pi 1.7 groups tool activity into foldable turns and batches. During a turn, the current batch stays visible and completed batches collapse when the next progress update appears. Expand a tool to inspect its output or diff. When the turn finishes, its activity collapses underneath a summary and the final reply stays visible.
+On Pi 1.7, the extension groups tool activity into foldable turns and batches. Each turn starts open and shows elapsed time in its header. Tool batches start collapsed. Expand a tool to inspect its output or diff. When the final reply starts streaming, the activity collapses and the reply continues below it.
 
 ## Features
 
@@ -36,7 +36,7 @@ pi install npm:pi-less-display
 ### GitHub
 
 ```bash
-pi install git:github.com/YoungStar1994/pi-less-display@v0.6.1
+pi install git:github.com/YoungStar1994/pi-less-display@v0.6.2
 ```
 
 Tested with Pi 1.7.0 and Node.js 22.19.0 or newer. Open `/tool-display` to configure the extension. If upgrading from `pi-tool-display`, disable the original extension in Pi's extension list to avoid duplicate renderers.
@@ -55,8 +55,8 @@ To load the local checkout in future sessions, run `pi install "$PWD"` from the 
 
 ### 会话活动折叠
 
-运行时默认展开 `Turn` 和当前工具批次。新进度说明出现后，已经结束的批次默认收起。
-点击单条命令可查看脚本和输出。整轮结束后自动收起过程，保留最终回复。
+运行时默认展开 `Turn`，标题显示从提问到整轮结束的耗时。折叠的工具批次显示调用数，以及运行、等待启动和失败状态。仅有一个工具运行时，批次会显示简短的调用预览。
+点击批次可查看按类型统计的调用和明细。长批次会折叠较早连续成功的调用，保留最近五条、未完成项和失败项。点击 `earlier calls` 可查看较早记录，点击单条命令可查看脚本和输出。最终回复开始时自动收起过程，正文继续显示在 `Turn` 下方。若回复接着发起工具调用，过程区会恢复展开。
 如需逐条显示，在 `/tool-display` 中关闭 `Group transcript activity`。
 
 ## Usage

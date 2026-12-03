@@ -20,7 +20,6 @@ interface BashCallRenderTheme {
 
 interface BashSpinnerState {
 	frameIndex: number;
-	startedAt?: number;
 	timer?: ReturnType<typeof setInterval>;
 }
 
@@ -96,27 +95,9 @@ function stopSpinner(toolCallId: string | undefined, state: BashSpinnerState | u
 		state.timer = undefined;
 	}
 	state.frameIndex = 0;
-	state.startedAt = undefined;
 	if (toolCallId) {
 		spinnerStatesByToolCallId.delete(toolCallId);
 	}
-}
-
-function formatElapsed(elapsedMs: number): string {
-	const totalSeconds = Math.max(0, Math.floor(elapsedMs / 1000));
-	if (totalSeconds < 60) {
-		return `${totalSeconds}s`;
-	}
-
-	const totalMinutes = Math.floor(totalSeconds / 60);
-	const seconds = totalSeconds % 60;
-	if (totalMinutes < 60) {
-		return `${totalMinutes}m ${seconds}s`;
-	}
-
-	const hours = Math.floor(totalMinutes / 60);
-	const minutes = totalMinutes % 60;
-	return `${hours}h ${minutes}m`;
 }
 
 function isDefaultShellPath(shellPath: string): boolean {
@@ -142,7 +123,6 @@ function updateBashCallText(
 	args: BashCallArgs,
 	theme: BashCallRenderTheme,
 	spinnerFrame?: string,
-	elapsedMs?: number,
 ): void {
 	const commandDisplay = buildCommandDisplay(args);
 	const shellSuffix =
@@ -155,13 +135,9 @@ function updateBashCallText(
 		? theme.fg("muted", ` (timeout ${args.timeout}s)`)
 		: "";
 	const spinnerPrefix = spinnerFrame ? `${theme.fg("warning", `${spinnerFrame} `)}` : "";
-	const elapsedSuffix =
-		spinnerFrame && elapsedMs !== undefined
-			? theme.fg("muted", ` · ${formatElapsed(elapsedMs)}`)
-			: "";
 
 	const prefix = `${spinnerPrefix}${theme.fg("toolTitle", theme.bold("$"))} `;
-	const suffix = shellSuffix + timeoutSuffix + elapsedSuffix;
+	const suffix = shellSuffix + timeoutSuffix;
 	const previewCommand = commandDisplay.trimStart();
 	const firstBreak = previewCommand.search(/[\r\n]/);
 	const preview = firstBreak === -1
@@ -202,7 +178,6 @@ export function renderBashCall(
 	}
 
 	if (spinnerState) {
-		spinnerState.startedAt ??= Date.now();
 		if (!spinnerState.timer && typeof context.invalidate === "function") {
 			const timer = setInterval(() => {
 				spinnerState.frameIndex = (spinnerState.frameIndex + 1) % BASH_SPINNER_FRAMES.length;
@@ -211,7 +186,6 @@ export function renderBashCall(
 					args,
 					theme,
 					BASH_SPINNER_FRAMES[spinnerState.frameIndex],
-					Date.now() - (spinnerState.startedAt ?? Date.now()),
 				);
 				context.invalidate?.();
 			}, BASH_SPINNER_INTERVAL_MS);
@@ -226,9 +200,6 @@ export function renderBashCall(
 	}
 
 	const spinnerFrame = spinnerState ? BASH_SPINNER_FRAMES[spinnerState.frameIndex] : undefined;
-	const elapsedMs = spinnerState?.startedAt !== undefined
-		? Date.now() - spinnerState.startedAt
-		: undefined;
-	updateBashCallText(text, args, theme, spinnerFrame, elapsedMs);
+	updateBashCallText(text, args, theme, spinnerFrame);
 	return text;
 }

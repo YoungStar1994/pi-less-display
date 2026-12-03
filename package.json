@@ -1,6 +1,6 @@
 {
   "name": "pi-less-display",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "A compact Pi coding agent transcript with collapsible turns, tool batches, command previews, and file diffs.",
   "type": "module",
   "main": "./index.ts",

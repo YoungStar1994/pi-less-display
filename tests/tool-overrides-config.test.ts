@@ -517,25 +517,27 @@ test("bash call spinner appears only while execution is active", async () => {
 			},
 		},
 	);
-	assert.match(running.output, /^⠋ \$ npm test · 0s$/);
+	try {
+		assert.equal(running.output, "⠋ $ npm test");
 
-	await new Promise((resolve) => setTimeout(resolve, 220));
-	const animatedFrame = normalizeRenderedText(running.component);
-	assert.notEqual(animatedFrame, running.output);
-	assert.match(animatedFrame, /^⠙ \$ npm test · 0s$/);
-	assert.ok(invalidateCount > 0);
-
-	const complete = renderToolCall(
-		bashTool,
-		{ command: "npm test" },
-		{
-			state: running.context.state,
-			lastComponent: running.component,
-			executionStarted: true,
-			isPartial: false,
-		},
-	);
-	assert.equal(complete.output, "$ npm test");
+		await new Promise((resolve) => setTimeout(resolve, 220));
+		const animatedFrame = normalizeRenderedText(running.component);
+		assert.notEqual(animatedFrame, running.output);
+		assert.equal(animatedFrame, "⠙ $ npm test");
+		assert.ok(invalidateCount > 0);
+	} finally {
+		const complete = renderToolCall(
+			bashTool,
+			{ command: "npm test" },
+			{
+				state: running.context.state,
+				lastComponent: running.component,
+				executionStarted: true,
+				isPartial: false,
+			},
+		);
+		assert.equal(complete.output, "$ npm test");
+	}
 });
 
 test("bash render keeps the running result area empty until output exists", async () => {
